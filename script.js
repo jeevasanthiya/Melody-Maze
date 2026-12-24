@@ -9,9 +9,12 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!ctx) return;
 
   const mainMenu = document.getElementById("main-menu");
+  const levelSelect = document.getElementById("level-select");
   const gameScreen = document.getElementById("game-screen");
   const gameOverlay = document.getElementById("game-overlay");
   const startBtn = document.getElementById("start-btn");
+  const levelSelectBtn = document.getElementById("level-select-btn");
+  const backToMenuBtn = document.getElementById("back-to-menu-btn");
   const muteBtn = document.getElementById("mute-btn");
   const pauseBtn = document.getElementById("pause-btn");
   const resumeBtn = document.getElementById("resume-btn");
@@ -373,6 +376,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function triggerLevelComplete() {
     gameState.status = GAME_STATES.LEVEL_COMPLETE;
+    unlockedLevel = Math.max(unlockedLevel, Math.min(MAX_LEVEL, gameState.level + 1));
+    updateLevelCards();
     stopLoop();
     pressedKeys.clear();
     touchDirections.clear();
@@ -1169,17 +1174,49 @@ document.addEventListener("DOMContentLoaded", () => {
     if (gameOverlay) gameOverlay.hidden = false;
   }
 
-  function showGameScreen() {
+  let unlockedLevel = 1;
+
+  function updateLevelCards() {
+    const cards = document.querySelectorAll(".level-card");
+    cards.forEach((card) => {
+      const lvl = Number(card.dataset.level);
+      const isUnlocked = lvl <= unlockedLevel;
+      card.classList.toggle("is-locked", !isUnlocked);
+      const badge = card.querySelector(".level-badge");
+      const btn = card.querySelector(".level-play-btn");
+      if (badge) {
+        badge.textContent = isUnlocked ? "Unlocked" : "Locked";
+        badge.classList.toggle("unlocked", isUnlocked);
+        badge.classList.toggle("locked", !isUnlocked);
+      }
+      if (btn) {
+        btn.disabled = !isUnlocked;
+        btn.textContent = isUnlocked ? `Play Level ${lvl}` : "Locked";
+      }
+    });
+  }
+
+  function showLevelSelect() {
+    gameState.status = GAME_STATES.MENU;
+    stopLoop();
+    updateLevelCards();
+    if (mainMenu) mainMenu.hidden = true;
+    if (gameScreen) gameScreen.hidden = true;
+    if (gameOverlay) gameOverlay.hidden = true;
+    if (levelSelect) levelSelect.hidden = false;
+  }
+
+  function startLevel(level = 1) {
     gameState.status = GAME_STATES.PLAYING;
     pressedKeys.clear();
     touchDirections.clear();
     gameState.score = 0;
     gameState.lives = 3;
-    gameState.level = 1;
+    gameState.level = level;
     gameState.elapsedTime = 0;
     gameState.progress = 0;
     gameState.penaltyCooldown = 0;
-    loadLevel(1);
+    loadLevel(level);
 
     if (overlayTitleEl) overlayTitleEl.textContent = "Paused";
     if (overlayMessageEl) overlayMessageEl.textContent = "Game is paused.";
@@ -1188,11 +1225,16 @@ document.addEventListener("DOMContentLoaded", () => {
       resumeBtn.hidden = false;
     }
     if (mainMenu) mainMenu.hidden = true;
+    if (levelSelect) levelSelect.hidden = true;
     if (gameOverlay) gameOverlay.hidden = true;
     if (gameScreen) gameScreen.hidden = false;
     resizeCanvas();
     startLoop();
     replayMelody(true);
+  }
+
+  function showGameScreen() {
+    startLevel(1);
   }
 
   function pauseGame() {
@@ -1232,11 +1274,22 @@ document.addEventListener("DOMContentLoaded", () => {
     pressedKeys.clear();
     touchDirections.clear();
     if (gameOverlay) gameOverlay.hidden = true;
+    if (levelSelect) levelSelect.hidden = true;
     if (gameScreen) gameScreen.hidden = true;
     if (mainMenu) mainMenu.hidden = false;
   }
 
   if (startBtn) startBtn.addEventListener("click", showGameScreen);
+  if (levelSelectBtn) levelSelectBtn.addEventListener("click", showLevelSelect);
+  if (backToMenuBtn) backToMenuBtn.addEventListener("click", showMainMenu);
+  document.querySelectorAll(".level-play-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const lvl = Number(btn.dataset.level) || 1;
+      if (lvl <= unlockedLevel) {
+        startLevel(lvl);
+      }
+    });
+  });
   if (muteBtn) muteBtn.addEventListener("click", toggleMute);
   if (pauseBtn) pauseBtn.addEventListener("click", pauseGame);
   if (resumeBtn) resumeBtn.addEventListener("click", resumeGame);

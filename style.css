@@ -250,6 +250,146 @@ body {
   filter: drop-shadow(0 0 20px rgba(0, 245, 212, 0.4));
 }
 
+.menu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.85rem;
+}
+
+.btn-secondary {
+  background: rgba(15, 20, 51, 0.85);
+  border-color: rgba(230, 194, 122, 0.45);
+  box-shadow: 0 0 14px rgba(230, 194, 122, 0.18);
+}
+
+/* Level Selection Screen */
+.level-select {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  padding: 0.5rem 0;
+}
+
+.level-select-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.level-select-header h2 {
+  font-size: clamp(1.5rem, 3.5vw, 2.25rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.25rem;
+}
+
+.level-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: transform 0.22s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.level-card:not(.is-locked):hover {
+  transform: translateY(-6px);
+}
+
+.level-card.level-1 {
+  background: radial-gradient(circle at top right, rgba(0, 245, 212, 0.2), rgba(10, 14, 38, 0.92) 70%);
+  border-color: rgba(0, 245, 212, 0.45);
+  box-shadow: 0 12px 30px rgba(0, 245, 212, 0.14);
+}
+
+.level-card.level-2 {
+  background: radial-gradient(circle at top right, rgba(157, 78, 221, 0.24), rgba(14, 10, 38, 0.92) 70%);
+  border-color: rgba(157, 78, 221, 0.45);
+  box-shadow: 0 12px 30px rgba(157, 78, 221, 0.16);
+}
+
+.level-card.level-3 {
+  background: radial-gradient(circle at top right, rgba(255, 0, 127, 0.24), rgba(22, 8, 30, 0.92) 70%);
+  border-color: rgba(255, 0, 127, 0.45);
+  box-shadow: 0 12px 30px rgba(255, 0, 127, 0.16);
+}
+
+.level-card.is-locked {
+  opacity: 0.62;
+  filter: grayscale(0.35);
+}
+
+.level-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.level-icon {
+  font-size: 2rem;
+  line-height: 1;
+  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.4));
+}
+
+.level-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+}
+
+.level-badge.unlocked {
+  background: rgba(0, 245, 212, 0.16);
+  color: var(--cyan);
+  border: 1px solid rgba(0, 245, 212, 0.5);
+}
+
+.level-badge.locked {
+  background: rgba(154, 165, 206, 0.14);
+  color: var(--text-muted);
+  border: 1px solid rgba(154, 165, 206, 0.35);
+}
+
+.level-card h3 {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.level-name {
+  font-weight: 700;
+  color: #e6c27a;
+  font-size: 0.95rem;
+}
+
+.level-desc {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  flex: 1;
+}
+
+.level-play-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  box-shadow: none;
+  transform: none;
+}
+
 /* Buttons */
 button {
   font: inherit;

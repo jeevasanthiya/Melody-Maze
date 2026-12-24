@@ -25,7 +25,55 @@
         <p class="menu-eyebrow">Symphony Hall</p>
         <h1>Melody Maze</h1>
         <p class="menu-subtitle">Navigate the acoustics. Master the rhythm.</p>
-        <button type="button" id="start-btn">Enter the Maze</button>
+        <div class="menu-actions">
+          <button type="button" id="start-btn">Enter the Maze</button>
+          <button type="button" id="level-select-btn" class="btn-secondary">Select Level</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="level-select" class="screen level-select" aria-label="Level Selection" hidden>
+      <header class="level-select-header">
+        <div>
+          <p class="menu-eyebrow">Symphony Hall</p>
+          <h2>Select Stage</h2>
+        </div>
+        <button type="button" id="back-to-menu-btn" class="btn-secondary">Back</button>
+      </header>
+
+      <div class="level-grid">
+        <article class="level-card level-1" data-level="1">
+          <div class="level-card-top">
+            <span class="level-icon" aria-hidden="true">♩</span>
+            <span class="level-badge unlocked">Unlocked</span>
+          </div>
+          <h3>Level 1</h3>
+          <p class="level-name">Melody Training</p>
+          <p class="level-desc">Short 2–4 note sequences in a calm acoustic hall.</p>
+          <button type="button" class="level-play-btn" data-level="1">Play Level 1</button>
+        </article>
+
+        <article class="level-card level-2 is-locked" data-level="2">
+          <div class="level-card-top">
+            <span class="level-icon" aria-hidden="true">♫</span>
+            <span class="level-badge locked">Locked</span>
+          </div>
+          <h3>Level 2</h3>
+          <p class="level-name">Rhythm Hazards</p>
+          <p class="level-desc">5-note melodies with timed neon laser pulses.</p>
+          <button type="button" class="level-play-btn" data-level="2" disabled>Locked</button>
+        </article>
+
+        <article class="level-card level-3 is-locked" data-level="3">
+          <div class="level-card-top">
+            <span class="level-icon" aria-hidden="true">♬</span>
+            <span class="level-badge locked">Locked</span>
+          </div>
+          <h3>Level 3</h3>
+          <p class="level-name">Master Finale</p>
+          <p class="level-desc">6-note sequences and high-speed rhythm hazards.</p>
+          <button type="button" class="level-play-btn" data-level="3" disabled>Locked</button>
+        </article>
       </div>
     </section>
 
