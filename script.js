@@ -35,8 +35,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const player = {
     x: LOGICAL_WIDTH / 2,
     y: LOGICAL_HEIGHT / 2,
+    vx: 0,
+    vy: 0,
     radius: 22,
-    speed: 260,
+    speed: 280,
+    acceleration: 1800,
+    friction: 10,
     color: "#00f5d4",
     accentColor: "#ff007f",
     glowColor: "rgba(0, 245, 212, 0.85)",
@@ -45,12 +49,51 @@ document.addEventListener("DOMContentLoaded", () => {
     pulseScale: 1
   };
 
+  const mazeBounds = {
+    x: 32,
+    y: 32,
+    width: LOGICAL_WIDTH - 64,
+    height: LOGICAL_HEIGHT - 64
+  };
+
+  const walls = [
+    { x: 180, y: 120, width: 24, height: 220 },
+    { x: 180, y: 120, width: 220, height: 24 },
+    { x: 560, y: 120, width: 220, height: 24 },
+    { x: 756, y: 120, width: 24, height: 220 },
+    { x: 340, y: 380, width: 280, height: 24 }
+  ];
+
   function resizeCanvas() {
     const dpr = window.devicePixelRatio || 1;
     canvas.width = LOGICAL_WIDTH * dpr;
     canvas.height = LOGICAL_HEIGHT * dpr;
     canvas.style.aspectRatio = `${LOGICAL_WIDTH} / ${LOGICAL_HEIGHT}`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function resolveCircleRectCollision(cx, cy, radius, rect) {
+    const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.width));
+    const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.height));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    const distSq = dx * dx + dy * dy;
+
+    if (distSq >= radius * radius) {
+      return { x: cx, y: cy, collided: false };
+    }
+
+    const dist = Math.sqrt(distSq);
+    if (dist === 0) {
+      return { x: cx, y: cy - radius, collided: true };
+    }
+
+    const overlap = radius - dist;
+    return {
+      x: cx + (dx / dist) * overlap,
+      y: cy + (dy / dist) * overlap,
+      collided: true
+    };
   }
 
   function update(dt) {
@@ -71,13 +114,89 @@ document.addEventListener("DOMContentLoaded", () => {
       dx /= length;
       dy /= length;
 
-      player.x += dx * player.speed * dt;
-      player.y += dy * player.speed * dt;
+      player.vx += dx * player.acceleration * dt;
+      player.vy += dy * player.acceleration * dt;
 
-      const margin = player.radius * 1.45;
-      player.x = Math.max(margin, Math.min(LOGICAL_WIDTH - margin, player.x));
-      player.y = Math.max(margin, Math.min(LOGICAL_HEIGHT - margin, player.y));
+      const currentSpeed = Math.hypot(player.vx, player.vy);
+      if (currentSpeed > player.speed) {
+        player.vx = (player.vx / currentSpeed) * player.speed;
+        player.vy = (player.vy / currentSpeed) * player.speed;
+      }
+    } else {
+      const damping = Math.max(0, 1 - player.friction * dt);
+      player.vx *= damping;
+      player.vy *= damping;
+      if (Math.hypot(player.vx, player.vy) < 1) {
+        player.vx = 0;
+        player.vy = 0;
+      }
     }
+
+    // Axis-separated movement & collision-aware navigation
+    player.x += player.vx * dt;
+    for (const wall of walls) {
+      const res = resolveCircleRectCollision(player.x, player.y, player.radius, wall);
+      if (res.collided) {
+        player.x = res.x;
+        player.vx = 0;
+      }
+    }
+
+    player.y += player.vy * dt;
+    for (const wall of walls) {
+      const res = resolveCircleRectCollision(player.x, player.y, player.radius, wall);
+      if (res.collided) {
+        player.y = res.y;
+        player.vy = 0;
+      }
+    }
+
+    // Clamp player inside maze area
+    const minX = mazeBounds.x + player.radius;
+    const maxX = mazeBounds.x + mazeBounds.width - player.radius;
+    const minY = mazeBounds.y + player.radius;
+    const maxY = mazeBounds.y + mazeBounds.height - player.radius;
+
+    if (player.x < minX) {
+      player.x = minX;
+      player.vx = 0;
+    } else if (player.x > maxX) {
+      player.x = maxX;
+      player.vx = 0;
+    }
+
+    if (player.y < minY) {
+      player.y = minY;
+      player.vy = 0;
+    } else if (player.y > maxY) {
+      player.y = maxY;
+      player.vy = 0;
+    }
+  }
+
+  function drawMaze() {
+    ctx.save();
+
+    // Maze outer boundary
+    ctx.strokeStyle = "rgba(0, 245, 212, 0.55)";
+    ctx.lineWidth = 3;
+    ctx.shadowColor = "rgba(0, 245, 212, 0.45)";
+    ctx.shadowBlur = 12;
+    ctx.strokeRect(mazeBounds.x, mazeBounds.y, mazeBounds.width, mazeBounds.height);
+
+    // Maze walls
+    ctx.fillStyle = "rgba(157, 78, 221, 0.35)";
+    ctx.strokeStyle = "#9d4edd";
+    ctx.lineWidth = 2;
+    ctx.shadowColor = "rgba(157, 78, 221, 0.6)";
+    ctx.shadowBlur = 10;
+
+    for (const wall of walls) {
+      ctx.fillRect(wall.x, wall.y, wall.width, wall.height);
+      ctx.strokeRect(wall.x, wall.y, wall.width, wall.height);
+    }
+
+    ctx.restore();
   }
 
   function drawPlayer() {
@@ -141,6 +260,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
+    drawMaze();
     drawPlayer();
   }
 
