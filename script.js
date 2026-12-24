@@ -19,6 +19,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let animationFrameId = null;
   let lastTimestamp = 0;
+  let audioCtx = null;
   const pressedKeys = new Set();
 
   const MOVEMENT_KEYS = new Set([
@@ -130,6 +131,56 @@ document.addEventListener("DOMContentLoaded", () => {
     // Central purple harmony intersection
     { x: 394, y: 200, width: 172, height: 200, color: "rgba(157, 78, 221, 0.1)" }
   ];
+
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return null;
+      audioCtx = new AudioContextClass();
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+    return audioCtx;
+  }
+
+  function playNote(frequency, startTime, duration = 0.35) {
+    if (!audioCtx) return;
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(frequency, startTime);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.22, startTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.02);
+  }
+
+  function playMelodySequence(sequence) {
+    const ctxAudio = initAudio();
+    if (!ctxAudio || !sequence.length) return;
+
+    const noteDuration = 0.35;
+    const noteGap = 0.12;
+    const startTime = ctxAudio.currentTime + 0.05;
+
+    sequence.forEach((note, index) => {
+      const noteStart = startTime + index * (noteDuration + noteGap);
+      playNote(note.frequency, noteStart, noteDuration);
+    });
+  }
+
+  function replayMelody() {
+    playMelodySequence(targetSequence);
+  }
 
   function resizeCanvas() {
     const dpr = window.devicePixelRatio || 1;
@@ -452,6 +503,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (gameScreen) gameScreen.hidden = false;
     resizeCanvas();
     startLoop();
+    replayMelody();
   }
 
   function pauseGame() {
@@ -482,6 +534,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   window.addEventListener("keydown", (e) => {
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (key === "r" && gameScreen && !gameScreen.hidden) {
+      replayMelody();
+      return;
+    }
     if (MOVEMENT_KEYS.has(key)) {
       if (key.startsWith("Arrow")) {
         e.preventDefault();
