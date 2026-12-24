@@ -31,7 +31,26 @@ document.addEventListener("DOMContentLoaded", () => {
   const audioState = {
     muted: false
   };
+  const HIGH_SCORE_KEY = "melodyMazeHighScore";
+  let highScore = 0;
+  try {
+    highScore = Number(window.localStorage.getItem(HIGH_SCORE_KEY)) || 0;
+  } catch {
+    highScore = 0;
+  }
+
+  function saveHighScore(score) {
+    if (score <= highScore) return;
+    highScore = score;
+    try {
+      window.localStorage.setItem(HIGH_SCORE_KEY, String(highScore));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
   const pressedKeys = new Set();
+  const touchDirections = new Set();
 
   const GAME_STATES = {
     MENU: "MENU",
@@ -62,6 +81,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function updateHud() {
+    saveHighScore(gameState.score);
     if (scoreValueEl) {
       scoreValueEl.textContent = String(gameState.score);
     }
@@ -766,10 +786,10 @@ document.addEventListener("DOMContentLoaded", () => {
     let dx = 0;
     let dy = 0;
 
-    if (pressedKeys.has("ArrowLeft") || pressedKeys.has("a")) dx -= 1;
-    if (pressedKeys.has("ArrowRight") || pressedKeys.has("d")) dx += 1;
-    if (pressedKeys.has("ArrowUp") || pressedKeys.has("w")) dy -= 1;
-    if (pressedKeys.has("ArrowDown") || pressedKeys.has("s")) dy += 1;
+    if (pressedKeys.has("ArrowLeft") || pressedKeys.has("a") || touchDirections.has("left")) dx -= 1;
+    if (pressedKeys.has("ArrowRight") || pressedKeys.has("d") || touchDirections.has("right")) dx += 1;
+    if (pressedKeys.has("ArrowUp") || pressedKeys.has("w") || touchDirections.has("up")) dy -= 1;
+    if (pressedKeys.has("ArrowDown") || pressedKeys.has("s") || touchDirections.has("down")) dy += 1;
 
     if (dx !== 0 || dy !== 0) {
       const length = Math.hypot(dx, dy);
@@ -1073,14 +1093,14 @@ document.addEventListener("DOMContentLoaded", () => {
       ctx.restore();
     }
 
-    // Lives indicator
+    // Lives & High Score indicator
     ctx.save();
-    ctx.font = "700 16px system-ui, sans-serif";
+    ctx.font = "700 14px system-ui, sans-serif";
     ctx.fillStyle = "#ff007f";
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     const hearts = "♥ ".repeat(gameState.lives).trim() || "0";
-    ctx.fillText(`LIVES: ${hearts}`, LOGICAL_WIDTH - 40, 26);
+    ctx.fillText(`LIVES: ${hearts}  |  BEST: ${highScore}`, LOGICAL_WIDTH - 40, 26);
     ctx.restore();
 
     if (pathValidation.feedbackTimer > 0 && pathValidation.feedbackMessage) {
@@ -1216,6 +1236,53 @@ document.addEventListener("DOMContentLoaded", () => {
 
   resizeCanvas();
   render();
+
+  // Mobile directional controls (isolated from keyboard pressedKeys)
+  const mobileButtons = [
+    { id: "btn-up", dir: "up" },
+    { id: "btn-down", dir: "down" },
+    { id: "btn-left", dir: "left" },
+    { id: "btn-right", dir: "right" }
+  ];
+
+  for (const { id, dir } of mobileButtons) {
+    const btn = document.getElementById(id);
+    if (!btn) continue;
+
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      touchDirections.add(dir);
+    });
+    const release = () => touchDirections.delete(dir);
+    btn.addEventListener("pointerup", release);
+    btn.addEventListener("pointerleave", release);
+    btn.addEventListener("pointercancel", release);
+  }
+
+  // Touch-based path selection on canvas
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "touch" || gameState.status !== GAME_STATES.PLAYING) return;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = LOGICAL_WIDTH / rect.width;
+    const scaleY = LOGICAL_HEIGHT / rect.height;
+    const tapX = (e.clientX - rect.left) * scaleX;
+    const tapY = (e.clientY - rect.top) * scaleY;
+
+    for (const path of mazePaths) {
+      if (
+        tapX >= path.x &&
+        tapX <= path.x + path.width &&
+        tapY >= path.y &&
+        tapY <= path.y + path.height
+      ) {
+        player.x = path.x + player.radius + 8;
+        player.y = path.y + path.height / 2;
+        player.vx = 0;
+        player.vy = 0;
+        break;
+      }
+    }
+  });
 
   window.addEventListener("keydown", (e) => {
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
