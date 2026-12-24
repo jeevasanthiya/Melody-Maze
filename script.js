@@ -29,10 +29,19 @@ document.addEventListener("DOMContentLoaded", () => {
   let audioCtx = null;
   const pressedKeys = new Set();
 
+  const GAME_STATES = {
+    MENU: "MENU",
+    PLAYING: "PLAYING",
+    PAUSED: "PAUSED",
+    GAME_OVER: "GAME_OVER"
+  };
+
   const gameState = {
+    status: GAME_STATES.MENU,
     score: 0,
     lives: 3,
     level: 1,
+    trainingStage: 1,
     elapsedTime: 0,
     progress: 0,
     usedReplay: false,
@@ -83,6 +92,7 @@ document.addEventListener("DOMContentLoaded", () => {
   ];
 
   const SEQUENCE_LENGTH = 4;
+  const MAX_TRAINING_STAGES = 3;
   let challengeSeed = 104729;
   let targetSequence = [];
 
@@ -148,6 +158,45 @@ document.addEventListener("DOMContentLoaded", () => {
     feedbackTimer: 0
   };
 
+  function setupTrainingStage(stage) {
+    gameState.trainingStage = stage;
+    gameState.usedReplay = false;
+
+    const seqLength = stage + 1; // 2 -> 3 -> 4 notes
+    const stageSeed = challengeSeed + stage * 31;
+    targetSequence = generateTargetSequence(seqLength, stageSeed);
+
+    const correctIndex = (stage - 1) % mazePaths.length;
+    mazePaths.forEach((path, index) => {
+      if (index === correctIndex) {
+        path.sequence = targetSequence;
+      } else {
+        path.sequence = generateTargetSequence(seqLength, stageSeed + (index + 1) * 19);
+      }
+    });
+
+    player.x = startPosition.x;
+    player.y = startPosition.y;
+    player.vx = 0;
+    player.vy = 0;
+    pathValidation.unlockedExit = false;
+    pathValidation.feedbackMessage = `Stage ${stage}/${MAX_TRAINING_STAGES}: Listen (R to replay) & pick the matching path!`;
+    pathValidation.feedbackColor = "#00f5d4";
+    pathValidation.feedbackTimer = 4.0;
+    updateHud();
+  }
+
+  function triggerLevelComplete() {
+    gameState.status = GAME_STATES.GAME_OVER;
+    stopLoop();
+    pressedKeys.clear();
+    if (overlayTitleEl) overlayTitleEl.textContent = "Level 1 Complete!";
+    if (overlayMessageEl) {
+      overlayMessageEl.textContent = `Melody Training cleared in ${formatTime(gameState.elapsedTime)}! Score: ${gameState.score}`;
+    }
+    if (resumeBtn) resumeBtn.hidden = true;
+    if (gameOverlay) gameOverlay.hidden = false;
+  }
   function sequencesMatch(seqA, seqB) {
     if (seqA.length !== seqB.length) return false;
     return seqA.every((note, index) => note.id === seqB[index].id);
@@ -399,14 +448,19 @@ document.addEventListener("DOMContentLoaded", () => {
         pathValidation.feedbackColor = "#ff007f";
         pathValidation.feedbackTimer = 2.0;
       } else {
-        pathValidation.feedbackMessage = "Stage Clear! Melody Complete";
-        pathValidation.feedbackColor = "#00f5d4";
-        pathValidation.feedbackTimer = 2.5;
+        if (gameState.trainingStage < MAX_TRAINING_STAGES) {
+          setupTrainingStage(gameState.trainingStage + 1);
+          replayMelody(true);
+        } else {
+          triggerLevelComplete();
+        }
       }
     }
   }
 
   function update(dt) {
+    if (gameState.status !== GAME_STATES.PLAYING) return;
+
     gameState.elapsedTime += dt;
 
     const totalSpan = exitZone.x - startPosition.x;
@@ -711,7 +765,9 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function triggerGameOver() {
+    gameState.status = GAME_STATES.GAME_OVER;
     stopLoop();
+    pressedKeys.clear();
     if (overlayTitleEl) overlayTitleEl.textContent = "Game Over";
     if (overlayMessageEl) {
       overlayMessageEl.textContent = `Out of lives! Final Score: ${gameState.score}`;
@@ -721,21 +777,15 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function showGameScreen() {
-    player.x = startPosition.x;
-    player.y = startPosition.y;
-    player.vx = 0;
-    player.vy = 0;
-    pathValidation.unlockedExit = false;
-    pathValidation.feedbackMessage = "";
-    pathValidation.feedbackTimer = 0;
+    gameState.status = GAME_STATES.PLAYING;
+    pressedKeys.clear();
     gameState.score = 0;
     gameState.lives = 3;
     gameState.level = 1;
     gameState.elapsedTime = 0;
     gameState.progress = 0;
-    gameState.usedReplay = false;
     gameState.penaltyCooldown = 0;
-    updateHud();
+    setupTrainingStage(1);
 
     if (overlayTitleEl) overlayTitleEl.textContent = "Paused";
     if (overlayMessageEl) overlayMessageEl.textContent = "Game is paused.";
@@ -749,17 +799,27 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function pauseGame() {
+    if (gameState.status !== GAME_STATES.PLAYING) return;
+    gameState.status = GAME_STATES.PAUSED;
     stopLoop();
+    pressedKeys.clear();
+    if (overlayTitleEl) overlayTitleEl.textContent = "Paused";
+    if (overlayMessageEl) overlayMessageEl.textContent = "Game is paused.";
+    if (resumeBtn) resumeBtn.hidden = false;
     if (gameOverlay) gameOverlay.hidden = false;
   }
 
   function resumeGame() {
+    if (gameState.status !== GAME_STATES.PAUSED) return;
+    gameState.status = GAME_STATES.PLAYING;
     if (gameOverlay) gameOverlay.hidden = true;
     startLoop();
   }
 
   function showMainMenu() {
+    gameState.status = GAME_STATES.MENU;
     stopLoop();
+    pressedKeys.clear();
     if (gameOverlay) gameOverlay.hidden = true;
     if (gameScreen) gameScreen.hidden = true;
     if (mainMenu) mainMenu.hidden = false;
