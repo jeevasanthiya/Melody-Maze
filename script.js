@@ -12,6 +12,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const gameScreen = document.getElementById("game-screen");
   const gameOverlay = document.getElementById("game-overlay");
   const startBtn = document.getElementById("start-btn");
+  const muteBtn = document.getElementById("mute-btn");
   const pauseBtn = document.getElementById("pause-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const restartBtn = document.getElementById("restart-btn");
@@ -27,13 +28,18 @@ document.addEventListener("DOMContentLoaded", () => {
   let animationFrameId = null;
   let lastTimestamp = 0;
   let audioCtx = null;
+  const audioState = {
+    muted: false
+  };
   const pressedKeys = new Set();
 
   const GAME_STATES = {
     MENU: "MENU",
     PLAYING: "PLAYING",
     PAUSED: "PAUSED",
-    GAME_OVER: "GAME_OVER"
+    LEVEL_COMPLETE: "LEVEL_COMPLETE",
+    GAME_OVER: "GAME_OVER",
+    VICTORY: "VICTORY"
   };
 
   const gameState = {
@@ -94,6 +100,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const SEQUENCE_LENGTH = 4;
   const MAX_TRAINING_STAGES = 3;
   const MAX_LEVEL2_STAGES = 2;
+  const MAX_LEVEL3_STAGES = 2;
+  const MAX_LEVEL = 3;
   let challengeSeed = 104729;
   let targetSequence = [];
 
@@ -241,13 +249,77 @@ document.addEventListener("DOMContentLoaded", () => {
     updateHud();
   }
 
+  function setupLevel3Stage(stage) {
+    gameState.level = 3;
+    gameState.trainingStage = stage;
+    gameState.usedReplay = false;
+
+    const seqLength = 6;
+    const stageSeed = challengeSeed + 900 + stage * 59;
+    targetSequence = generateTargetSequence(seqLength, stageSeed);
+
+    const correctIndex = (stage + 1) % mazePaths.length;
+    mazePaths.forEach((path, index) => {
+      if (index === correctIndex) {
+        path.sequence = targetSequence;
+      } else {
+        path.sequence = generateTargetSequence(seqLength, stageSeed + (index + 1) * 29);
+      }
+    });
+
+    player.x = startPosition.x;
+    player.y = startPosition.y;
+    player.vx = 0;
+    player.vy = 0;
+    pathValidation.unlockedExit = false;
+    pathValidation.feedbackMessage = `Level 3 (${stage}/${MAX_LEVEL3_STAGES}): Master 6-note melody & fast hazards!`;
+    pathValidation.feedbackColor = "#ff007f";
+    pathValidation.feedbackTimer = 4.0;
+    updateHud();
+  }
+
+  function loadLevel(level) {
+    if (level === 1) {
+      setupTrainingStage(1);
+    } else if (level === 2) {
+      setupLevel2Stage(1);
+    } else if (level === 3) {
+      setupLevel3Stage(1);
+    }
+  }
+
   function triggerLevelComplete() {
-    gameState.status = GAME_STATES.GAME_OVER;
+    gameState.status = GAME_STATES.LEVEL_COMPLETE;
     stopLoop();
     pressedKeys.clear();
+    playSfx("levelComplete");
+    const levelBonus = 150;
+    gameState.score += levelBonus;
+    updateHud();
+
+    if (overlayTitleEl) overlayTitleEl.textContent = `Level ${gameState.level} Complete!`;
+    if (overlayMessageEl) {
+      overlayMessageEl.textContent = `Completion Bonus: +${levelBonus} pts | Score: ${gameState.score} | Time: ${formatTime(gameState.elapsedTime)}`;
+    }
+    if (resumeBtn) {
+      resumeBtn.textContent = "Next Level";
+      resumeBtn.hidden = false;
+    }
+    if (gameOverlay) gameOverlay.hidden = false;
+  }
+
+  function triggerVictory() {
+    gameState.status = GAME_STATES.VICTORY;
+    stopLoop();
+    pressedKeys.clear();
+    playSfx("levelComplete");
+    const victoryBonus = 300;
+    gameState.score += victoryBonus;
+    updateHud();
+
     if (overlayTitleEl) overlayTitleEl.textContent = "Victory!";
     if (overlayMessageEl) {
-      overlayMessageEl.textContent = `All levels cleared in ${formatTime(gameState.elapsedTime)}! Final Score: ${gameState.score}`;
+      overlayMessageEl.textContent = `All ${MAX_LEVEL} levels cleared! Victory Bonus: +${victoryBonus} pts | Final Score: ${gameState.score} | Time: ${formatTime(gameState.elapsedTime)} | Lives: ${gameState.lives}`;
     }
     if (resumeBtn) resumeBtn.hidden = true;
     if (gameOverlay) gameOverlay.hidden = false;
@@ -356,6 +428,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function playMelodySequence(sequence) {
+    if (audioState.muted) return;
     const ctxAudio = initAudio();
     if (!ctxAudio || !sequence.length) return;
 
@@ -367,6 +440,32 @@ document.addEventListener("DOMContentLoaded", () => {
       const noteStart = startTime + index * (noteDuration + noteGap);
       playNote(note.frequency, noteStart, noteDuration);
     });
+  }
+
+  function playSfx(type) {
+    if (audioState.muted) return;
+    const ctxAudio = initAudio();
+    if (!ctxAudio) return;
+
+    const now = ctxAudio.currentTime;
+    if (type === "success") {
+      playNote(523.25, now, 0.12);
+      playNote(659.25, now + 0.09, 0.18);
+    } else if (type === "failure") {
+      playNote(220.0, now, 0.14);
+      playNote(164.81, now + 0.11, 0.2);
+    } else if (type === "levelComplete") {
+      playNote(523.25, now, 0.12);
+      playNote(659.25, now + 0.1, 0.12);
+      playNote(783.99, now + 0.2, 0.22);
+    }
+  }
+
+  function toggleMute() {
+    audioState.muted = !audioState.muted;
+    if (muteBtn) {
+      muteBtn.textContent = audioState.muted ? "Unmute" : "Mute";
+    }
   }
 
   function replayMelody(isInitial = false) {
@@ -462,6 +561,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const bonus = gameState.usedReplay ? 0 : 50;
             gameState.score += 100 + bonus;
             updateHud();
+            playSfx("success");
             pathValidation.feedbackMessage = bonus > 0
               ? "Correct Melody! +100 (+50 No-Replay Bonus)"
               : "Correct Melody! +100 — Proceed to EXIT";
@@ -476,6 +576,7 @@ document.addEventListener("DOMContentLoaded", () => {
             gameState.lives = Math.max(0, gameState.lives - 1);
             gameState.penaltyCooldown = 1.0;
             updateHud();
+            playSfx("failure");
 
             if (gameState.lives <= 0) {
               triggerGameOver();
@@ -508,15 +609,21 @@ document.addEventListener("DOMContentLoaded", () => {
             setupTrainingStage(gameState.trainingStage + 1);
             replayMelody(true);
           } else {
-            setupLevel2Stage(1);
-            replayMelody(true);
+            triggerLevelComplete();
           }
-        } else {
+        } else if (gameState.level === 2) {
           if (gameState.trainingStage < MAX_LEVEL2_STAGES) {
             setupLevel2Stage(gameState.trainingStage + 1);
             replayMelody(true);
           } else {
             triggerLevelComplete();
+          }
+        } else {
+          if (gameState.trainingStage < MAX_LEVEL3_STAGES) {
+            setupLevel3Stage(gameState.trainingStage + 1);
+            replayMelody(true);
+          } else {
+            triggerVictory();
           }
         }
       }
@@ -526,8 +633,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function updateHazards(dt) {
     if (gameState.level < 2) return;
 
+    const speedMultiplier = gameState.level >= 3 ? 1.35 : 1.0;
     for (const hazard of hazards) {
-      hazard.cycleTime = (hazard.cycleTime + dt) % hazard.period;
+      hazard.cycleTime = (hazard.cycleTime + dt * speedMultiplier) % hazard.period;
       if (hazard.cycleTime >= hazard.activeStart) {
         hazard.state = "active";
       } else if (hazard.cycleTime >= hazard.warningStart) {
@@ -918,11 +1026,14 @@ document.addEventListener("DOMContentLoaded", () => {
     gameState.elapsedTime = 0;
     gameState.progress = 0;
     gameState.penaltyCooldown = 0;
-    setupTrainingStage(1);
+    loadLevel(1);
 
     if (overlayTitleEl) overlayTitleEl.textContent = "Paused";
     if (overlayMessageEl) overlayMessageEl.textContent = "Game is paused.";
-    if (resumeBtn) resumeBtn.hidden = false;
+    if (resumeBtn) {
+      resumeBtn.textContent = "Resume";
+      resumeBtn.hidden = false;
+    }
     if (mainMenu) mainMenu.hidden = true;
     if (gameOverlay) gameOverlay.hidden = true;
     if (gameScreen) gameScreen.hidden = false;
@@ -938,11 +1049,23 @@ document.addEventListener("DOMContentLoaded", () => {
     pressedKeys.clear();
     if (overlayTitleEl) overlayTitleEl.textContent = "Paused";
     if (overlayMessageEl) overlayMessageEl.textContent = "Game is paused.";
-    if (resumeBtn) resumeBtn.hidden = false;
+    if (resumeBtn) {
+      resumeBtn.textContent = "Resume";
+      resumeBtn.hidden = false;
+    }
     if (gameOverlay) gameOverlay.hidden = false;
   }
 
   function resumeGame() {
+    if (gameState.status === GAME_STATES.LEVEL_COMPLETE) {
+      gameState.status = GAME_STATES.PLAYING;
+      if (gameOverlay) gameOverlay.hidden = true;
+      if (resumeBtn) resumeBtn.textContent = "Resume";
+      loadLevel(gameState.level + 1);
+      startLoop();
+      replayMelody(true);
+      return;
+    }
     if (gameState.status !== GAME_STATES.PAUSED) return;
     gameState.status = GAME_STATES.PLAYING;
     if (gameOverlay) gameOverlay.hidden = true;
@@ -959,6 +1082,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   if (startBtn) startBtn.addEventListener("click", showGameScreen);
+  if (muteBtn) muteBtn.addEventListener("click", toggleMute);
   if (pauseBtn) pauseBtn.addEventListener("click", pauseGame);
   if (resumeBtn) resumeBtn.addEventListener("click", resumeGame);
   if (restartBtn) restartBtn.addEventListener("click", showGameScreen);
