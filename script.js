@@ -173,6 +173,56 @@ document.addEventListener("DOMContentLoaded", () => {
     flashColor: "#00f5d4"
   };
 
+  const MAX_PARTICLES = 80;
+  const particles = [];
+
+  function spawnParticles(x, y, color, count = 14) {
+    for (let i = 0; i < count; i += 1) {
+      if (particles.length >= MAX_PARTICLES) {
+        particles.shift();
+      }
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const speed = 60 + Math.random() * 140;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: 2 + Math.random() * 3,
+        alpha: 1,
+        life: 0.45 + Math.random() * 0.3,
+        maxLife: 0.75,
+        color
+      });
+    }
+  }
+
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i -= 1) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      p.alpha = Math.max(0, p.life / p.maxLife);
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+      }
+    }
+  }
+
+  function drawParticles() {
+    if (!particles.length) return;
+    ctx.save();
+    for (const p of particles) {
+      ctx.globalAlpha = p.alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function triggerVisualEffect(x, y, color) {
     visualEffects.ripple = { x, y, radius: player.radius, alpha: 0.9, color };
     visualEffects.flashAlpha = 0.22;
@@ -305,6 +355,8 @@ document.addEventListener("DOMContentLoaded", () => {
     stopLoop();
     pressedKeys.clear();
     playSfx("levelComplete");
+    spawnParticles(exitZone.x, exitZone.y, "#00f5d4", 20);
+    spawnParticles(exitZone.x, exitZone.y, "#f9c74f", 14);
     const levelBonus = 150;
     gameState.score += levelBonus;
     updateHud();
@@ -575,6 +627,7 @@ document.addEventListener("DOMContentLoaded", () => {
             updateHud();
             playSfx("success");
             triggerVisualEffect(player.x, player.y, "#00f5d4");
+            spawnParticles(player.x, player.y, "#00f5d4", 16);
             pathValidation.feedbackMessage = bonus > 0
               ? "Correct Melody! +100 (+50 No-Replay Bonus)"
               : "Correct Melody! +100 — Proceed to EXIT";
@@ -591,6 +644,7 @@ document.addEventListener("DOMContentLoaded", () => {
             updateHud();
             playSfx("failure");
             triggerVisualEffect(player.x, player.y, "#ff007f");
+            spawnParticles(player.x, player.y, "#ff007f", 14);
 
             if (gameState.lives <= 0) {
               triggerGameOver();
@@ -649,6 +703,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const speedMultiplier = gameState.level >= 3 ? 1.35 : 1.0;
     for (const hazard of hazards) {
+      const prevState = hazard.state;
       hazard.cycleTime = (hazard.cycleTime + dt * speedMultiplier) % hazard.period;
       if (hazard.cycleTime >= hazard.activeStart) {
         hazard.state = "active";
@@ -656,6 +711,15 @@ document.addEventListener("DOMContentLoaded", () => {
         hazard.state = "warning";
       } else {
         hazard.state = "idle";
+      }
+
+      if (prevState !== "active" && hazard.state === "active") {
+        spawnParticles(
+          hazard.x + hazard.width / 2,
+          hazard.y + hazard.height / 2,
+          "#ff007f",
+          10
+        );
       }
 
       if (hazard.state === "active") {
@@ -759,6 +823,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     handleObjectCollisions();
     updateHazards(dt);
+    updateParticles(dt);
   }
 
   function drawMaze() {
@@ -979,6 +1044,7 @@ document.addEventListener("DOMContentLoaded", () => {
     drawMaze();
     drawHazards();
     drawPlayer();
+    drawParticles();
     drawTargetSequence();
 
     // Expanding selection ripple & subtle screen flash
