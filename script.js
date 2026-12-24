@@ -16,11 +16,27 @@ document.addEventListener("DOMContentLoaded", () => {
   const resumeBtn = document.getElementById("resume-btn");
   const restartBtn = document.getElementById("restart-btn");
   const menuBtn = document.getElementById("menu-btn");
+  const scoreValueEl = document.getElementById("score-value");
+  const overlayTitleEl = document.getElementById("overlay-title");
+  const overlayMessageEl = document.getElementById("overlay-message");
 
   let animationFrameId = null;
   let lastTimestamp = 0;
   let audioCtx = null;
   const pressedKeys = new Set();
+
+  const gameState = {
+    score: 0,
+    lives: 3,
+    usedReplay: false,
+    penaltyCooldown: 0
+  };
+
+  function updateHud() {
+    if (scoreValueEl) {
+      scoreValueEl.textContent = String(gameState.score);
+    }
+  }
 
   const MOVEMENT_KEYS = new Set([
     "ArrowUp",
@@ -223,7 +239,10 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  function replayMelody() {
+  function replayMelody(isInitial = false) {
+    if (!isInitial) {
+      gameState.usedReplay = true;
+    }
     playMelodySequence(targetSequence);
   }
 
@@ -310,14 +329,30 @@ document.addEventListener("DOMContentLoaded", () => {
         if (sequencesMatch(path.sequence, targetSequence)) {
           if (!pathValidation.unlockedExit) {
             pathValidation.unlockedExit = true;
-            pathValidation.feedbackMessage = "Correct Melody! Proceed to EXIT";
+            const bonus = gameState.usedReplay ? 0 : 50;
+            gameState.score += 100 + bonus;
+            updateHud();
+            pathValidation.feedbackMessage = bonus > 0
+              ? "Correct Melody! +100 (+50 No-Replay Bonus)"
+              : "Correct Melody! +100 — Proceed to EXIT";
             pathValidation.feedbackColor = "#00f5d4";
             pathValidation.feedbackTimer = 2.5;
           }
         } else {
           player.x = path.x - player.radius - 2;
           player.vx = 0;
-          pathValidation.feedbackMessage = "Incorrect Path! Listen and try another";
+          if (gameState.penaltyCooldown <= 0) {
+            gameState.score = Math.max(0, gameState.score - 50);
+            gameState.lives = Math.max(0, gameState.lives - 1);
+            gameState.penaltyCooldown = 1.0;
+            updateHud();
+
+            if (gameState.lives <= 0) {
+              triggerGameOver();
+              return;
+            }
+          }
+          pathValidation.feedbackMessage = "Incorrect Path! -50 pts, -1 Life";
           pathValidation.feedbackColor = "#ff007f";
           pathValidation.feedbackTimer = 2.0;
         }
@@ -392,6 +427,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (pathValidation.feedbackTimer > 0) {
       pathValidation.feedbackTimer = Math.max(0, pathValidation.feedbackTimer - dt);
+    }
+    if (gameState.penaltyCooldown > 0) {
+      gameState.penaltyCooldown = Math.max(0, gameState.penaltyCooldown - dt);
     }
 
     handleObjectCollisions();
@@ -579,6 +617,16 @@ document.addEventListener("DOMContentLoaded", () => {
     drawPlayer();
     drawTargetSequence();
 
+    // Lives indicator
+    ctx.save();
+    ctx.font = "700 16px system-ui, sans-serif";
+    ctx.fillStyle = "#ff007f";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    const hearts = "♥ ".repeat(gameState.lives).trim() || "0";
+    ctx.fillText(`LIVES: ${hearts}`, LOGICAL_WIDTH - 40, 26);
+    ctx.restore();
+
     if (pathValidation.feedbackTimer > 0 && pathValidation.feedbackMessage) {
       ctx.save();
       ctx.fillStyle = "rgba(7, 9, 25, 0.9)";
@@ -627,6 +675,16 @@ document.addEventListener("DOMContentLoaded", () => {
     lastTimestamp = 0;
   }
 
+  function triggerGameOver() {
+    stopLoop();
+    if (overlayTitleEl) overlayTitleEl.textContent = "Game Over";
+    if (overlayMessageEl) {
+      overlayMessageEl.textContent = `Out of lives! Final Score: ${gameState.score}`;
+    }
+    if (resumeBtn) resumeBtn.hidden = true;
+    if (gameOverlay) gameOverlay.hidden = false;
+  }
+
   function showGameScreen() {
     player.x = startPosition.x;
     player.y = startPosition.y;
@@ -635,13 +693,21 @@ document.addEventListener("DOMContentLoaded", () => {
     pathValidation.unlockedExit = false;
     pathValidation.feedbackMessage = "";
     pathValidation.feedbackTimer = 0;
+    gameState.score = 0;
+    gameState.lives = 3;
+    gameState.usedReplay = false;
+    gameState.penaltyCooldown = 0;
+    updateHud();
 
+    if (overlayTitleEl) overlayTitleEl.textContent = "Paused";
+    if (overlayMessageEl) overlayMessageEl.textContent = "Game is paused.";
+    if (resumeBtn) resumeBtn.hidden = false;
     if (mainMenu) mainMenu.hidden = true;
     if (gameOverlay) gameOverlay.hidden = true;
     if (gameScreen) gameScreen.hidden = false;
     resizeCanvas();
     startLoop();
-    replayMelody();
+    replayMelody(true);
   }
 
   function pauseGame() {
