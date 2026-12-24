@@ -20,6 +20,19 @@ document.addEventListener("DOMContentLoaded", () => {
   let animationFrameId = null;
   let lastTimestamp = 0;
 
+  const player = {
+    x: LOGICAL_WIDTH / 2,
+    y: LOGICAL_HEIGHT / 2,
+    radius: 22,
+    speed: 260,
+    color: "#00f5d4",
+    accentColor: "#ff007f",
+    glowColor: "rgba(0, 245, 212, 0.85)",
+    idleTime: 0,
+    bobOffset: 0,
+    pulseScale: 1
+  };
+
   function resizeCanvas() {
     const dpr = window.devicePixelRatio || 1;
     canvas.width = LOGICAL_WIDTH * dpr;
@@ -29,8 +42,55 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function update(dt) {
-    // Game state updates will go here; dt is in seconds.
-    void dt;
+    player.idleTime += dt;
+    player.bobOffset = Math.sin(player.idleTime * 3.5) * 6;
+    player.pulseScale = 1 + Math.sin(player.idleTime * 5) * 0.08;
+  }
+
+  function drawPlayer() {
+    const px = player.x;
+    const py = player.y + player.bobOffset;
+    const r = player.radius * player.pulseScale;
+
+    ctx.save();
+
+    // Outer pulsing aura
+    ctx.beginPath();
+    ctx.arc(px, py, r * 1.45, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0, 245, 212, 0.14)";
+    ctx.fill();
+
+    // Glowing note head
+    ctx.shadowColor = player.glowColor;
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.ellipse(px - 3, py + 4, r * 0.72, r * 0.56, -0.35, 0, Math.PI * 2);
+    ctx.fillStyle = player.color;
+    ctx.fill();
+
+    // Note stem
+    ctx.lineCap = "round";
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = player.color;
+    ctx.beginPath();
+    ctx.moveTo(px + r * 0.45, py + 2);
+    ctx.lineTo(px + r * 0.45, py - r * 1.35);
+    ctx.stroke();
+
+    // Note flag
+    ctx.strokeStyle = player.accentColor;
+    ctx.shadowColor = player.accentColor;
+    ctx.beginPath();
+    ctx.moveTo(px + r * 0.45, py - r * 1.35);
+    ctx.quadraticCurveTo(
+      px + r * 1.25,
+      py - r * 0.95,
+      px + r * 0.85,
+      py - r * 0.35
+    );
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   function render() {
@@ -47,6 +107,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    drawPlayer();
   }
 
   function gameLoop(timestamp) {
