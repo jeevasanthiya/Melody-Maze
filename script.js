@@ -17,6 +17,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const restartBtn = document.getElementById("restart-btn");
   const menuBtn = document.getElementById("menu-btn");
   const scoreValueEl = document.getElementById("score-value");
+  const timerValueEl = document.getElementById("timer-value");
+  const livesValueEl = document.getElementById("lives-value");
+  const levelValueEl = document.getElementById("level-value");
+  const progressValueEl = document.getElementById("progress-value");
   const overlayTitleEl = document.getElementById("overlay-title");
   const overlayMessageEl = document.getElementById("overlay-message");
 
@@ -28,13 +32,35 @@ document.addEventListener("DOMContentLoaded", () => {
   const gameState = {
     score: 0,
     lives: 3,
+    level: 1,
+    elapsedTime: 0,
+    progress: 0,
     usedReplay: false,
     penaltyCooldown: 0
   };
 
+  function formatTime(seconds) {
+    const totalSeconds = Math.floor(seconds);
+    const mins = Math.floor(totalSeconds / 60);
+    const secs = totalSeconds % 60;
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+
   function updateHud() {
     if (scoreValueEl) {
       scoreValueEl.textContent = String(gameState.score);
+    }
+    if (timerValueEl) {
+      timerValueEl.textContent = formatTime(gameState.elapsedTime);
+    }
+    if (livesValueEl) {
+      livesValueEl.textContent = "♥ ".repeat(gameState.lives).trim() || "0";
+    }
+    if (levelValueEl) {
+      levelValueEl.textContent = String(gameState.level);
+    }
+    if (progressValueEl) {
+      progressValueEl.textContent = `${gameState.progress}%`;
     }
   }
 
@@ -381,6 +407,15 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function update(dt) {
+    gameState.elapsedTime += dt;
+
+    const totalSpan = exitZone.x - startPosition.x;
+    const rawProgress = totalSpan > 0
+      ? Math.round(((player.x - startPosition.x) / totalSpan) * 100)
+      : 0;
+    gameState.progress = Math.max(0, Math.min(100, rawProgress));
+    updateHud();
+
     player.idleTime += dt;
     player.bobOffset = Math.sin(player.idleTime * 3.5) * 6;
     player.pulseScale = 1 + Math.sin(player.idleTime * 5) * 0.08;
@@ -695,6 +730,9 @@ document.addEventListener("DOMContentLoaded", () => {
     pathValidation.feedbackTimer = 0;
     gameState.score = 0;
     gameState.lives = 3;
+    gameState.level = 1;
+    gameState.elapsedTime = 0;
+    gameState.progress = 0;
     gameState.usedReplay = false;
     gameState.penaltyCooldown = 0;
     updateHud();
