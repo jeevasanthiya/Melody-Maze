@@ -19,6 +19,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let animationFrameId = null;
   let lastTimestamp = 0;
+  const pressedKeys = new Set();
+
+  const MOVEMENT_KEYS = new Set([
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "w",
+    "a",
+    "s",
+    "d"
+  ]);
 
   const player = {
     x: LOGICAL_WIDTH / 2,
@@ -45,6 +57,27 @@ document.addEventListener("DOMContentLoaded", () => {
     player.idleTime += dt;
     player.bobOffset = Math.sin(player.idleTime * 3.5) * 6;
     player.pulseScale = 1 + Math.sin(player.idleTime * 5) * 0.08;
+
+    let dx = 0;
+    let dy = 0;
+
+    if (pressedKeys.has("ArrowLeft") || pressedKeys.has("a")) dx -= 1;
+    if (pressedKeys.has("ArrowRight") || pressedKeys.has("d")) dx += 1;
+    if (pressedKeys.has("ArrowUp") || pressedKeys.has("w")) dy -= 1;
+    if (pressedKeys.has("ArrowDown") || pressedKeys.has("s")) dy += 1;
+
+    if (dx !== 0 || dy !== 0) {
+      const length = Math.hypot(dx, dy);
+      dx /= length;
+      dy /= length;
+
+      player.x += dx * player.speed * dt;
+      player.y += dy * player.speed * dt;
+
+      const margin = player.radius * 1.45;
+      player.x = Math.max(margin, Math.min(LOGICAL_WIDTH - margin, player.x));
+      player.y = Math.max(margin, Math.min(LOGICAL_HEIGHT - margin, player.y));
+    }
   }
 
   function drawPlayer() {
@@ -171,6 +204,25 @@ document.addEventListener("DOMContentLoaded", () => {
 
   resizeCanvas();
   render();
+
+  window.addEventListener("keydown", (e) => {
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (MOVEMENT_KEYS.has(key)) {
+      if (key.startsWith("Arrow")) {
+        e.preventDefault();
+      }
+      pressedKeys.add(key);
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    pressedKeys.delete(key);
+  });
+
+  window.addEventListener("blur", () => {
+    pressedKeys.clear();
+  });
 
   window.addEventListener("resize", () => {
     resizeCanvas();
