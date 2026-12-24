@@ -167,6 +167,18 @@ document.addEventListener("DOMContentLoaded", () => {
     feedbackTimer: 0
   };
 
+  const visualEffects = {
+    ripple: null,
+    flashAlpha: 0,
+    flashColor: "#00f5d4"
+  };
+
+  function triggerVisualEffect(x, y, color) {
+    visualEffects.ripple = { x, y, radius: player.radius, alpha: 0.9, color };
+    visualEffects.flashAlpha = 0.22;
+    visualEffects.flashColor = color;
+  }
+
   const hazards = [
     {
       x: 310,
@@ -562,6 +574,7 @@ document.addEventListener("DOMContentLoaded", () => {
             gameState.score += 100 + bonus;
             updateHud();
             playSfx("success");
+            triggerVisualEffect(player.x, player.y, "#00f5d4");
             pathValidation.feedbackMessage = bonus > 0
               ? "Correct Melody! +100 (+50 No-Replay Bonus)"
               : "Correct Melody! +100 — Proceed to EXIT";
@@ -577,6 +590,7 @@ document.addEventListener("DOMContentLoaded", () => {
             gameState.penaltyCooldown = 1.0;
             updateHud();
             playSfx("failure");
+            triggerVisualEffect(player.x, player.y, "#ff007f");
 
             if (gameState.lives <= 0) {
               triggerGameOver();
@@ -732,6 +746,17 @@ document.addEventListener("DOMContentLoaded", () => {
       gameState.penaltyCooldown = Math.max(0, gameState.penaltyCooldown - dt);
     }
 
+    if (visualEffects.flashAlpha > 0) {
+      visualEffects.flashAlpha = Math.max(0, visualEffects.flashAlpha - dt * 0.8);
+    }
+    if (visualEffects.ripple) {
+      visualEffects.ripple.radius += 180 * dt;
+      visualEffects.ripple.alpha -= 1.6 * dt;
+      if (visualEffects.ripple.alpha <= 0) {
+        visualEffects.ripple = null;
+      }
+    }
+
     handleObjectCollisions();
     updateHazards(dt);
   }
@@ -745,14 +770,20 @@ document.addEventListener("DOMContentLoaded", () => {
       ctx.fillRect(path.x, path.y, path.width, path.height);
     }
 
-    // Visually distinct path options with their note sequences
+    // Visually distinct path options with glowing note symbols
+    const pulse = 0.5 + 0.5 * Math.sin(player.idleTime * 4);
     for (const path of mazePaths) {
+      ctx.save();
       ctx.fillStyle = path.color;
+      ctx.shadowColor = path.color;
+      ctx.shadowBlur = 8 + pulse * 10;
       ctx.font = "700 16px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
+      const floatY = Math.sin(player.idleTime * 3 + path.y) * 2.5;
       const symbols = path.sequence.map((n) => n.symbol).join("  ");
-      ctx.fillText(symbols, path.x + path.width / 2, path.y + path.height / 2);
+      ctx.fillText(symbols, path.x + path.width / 2, path.y + path.height / 2 + floatY);
+      ctx.restore();
     }
 
     // Subtle musical staff lines across the maze
@@ -887,6 +918,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const r = player.radius * player.pulseScale;
 
     ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(player.vx * 0.0006);
+    ctx.translate(-px, -py);
 
     // Outer pulsing aura
     ctx.beginPath();
@@ -946,6 +980,32 @@ document.addEventListener("DOMContentLoaded", () => {
     drawHazards();
     drawPlayer();
     drawTargetSequence();
+
+    // Expanding selection ripple & subtle screen flash
+    if (visualEffects.ripple) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(
+        visualEffects.ripple.x,
+        visualEffects.ripple.y,
+        visualEffects.ripple.radius,
+        0,
+        Math.PI * 2
+      );
+      ctx.strokeStyle = visualEffects.ripple.color;
+      ctx.globalAlpha = Math.max(0, visualEffects.ripple.alpha);
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (visualEffects.flashAlpha > 0) {
+      ctx.save();
+      ctx.fillStyle = visualEffects.flashColor;
+      ctx.globalAlpha = visualEffects.flashAlpha;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.restore();
+    }
 
     // Lives indicator
     ctx.save();
