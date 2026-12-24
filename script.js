@@ -32,9 +32,20 @@ document.addEventListener("DOMContentLoaded", () => {
     "d"
   ]);
 
+  const startPosition = {
+    x: 88,
+    y: 300
+  };
+
+  const exitZone = {
+    x: 872,
+    y: 300,
+    radius: 26
+  };
+
   const player = {
-    x: LOGICAL_WIDTH / 2,
-    y: LOGICAL_HEIGHT / 2,
+    x: startPosition.x,
+    y: startPosition.y,
     vx: 0,
     vy: 0,
     radius: 22,
@@ -57,11 +68,34 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const walls = [
-    { x: 180, y: 120, width: 24, height: 220 },
-    { x: 180, y: 120, width: 220, height: 24 },
-    { x: 560, y: 120, width: 220, height: 24 },
-    { x: 756, y: 120, width: 24, height: 220 },
-    { x: 340, y: 380, width: 280, height: 24 }
+    // Left entrance dividers creating upper & lower corridors
+    { x: 150, y: 32, width: 24, height: 188 },
+    { x: 150, y: 380, width: 24, height: 188 },
+
+    // Central horizontal dividers forming upper, middle, and lower lanes
+    { x: 260, y: 140, width: 180, height: 24 },
+    { x: 260, y: 436, width: 180, height: 24 },
+
+    // Central intersection pillars
+    { x: 350, y: 240, width: 24, height: 120 },
+    { x: 586, y: 240, width: 24, height: 120 },
+
+    // Right-side corridor dividers
+    { x: 520, y: 140, width: 180, height: 24 },
+    { x: 520, y: 436, width: 180, height: 24 },
+
+    // Exit funnel walls
+    { x: 786, y: 32, width: 24, height: 188 },
+    { x: 786, y: 380, width: 24, height: 188 }
+  ];
+
+  const pathHighlights = [
+    // Upper cyan melody path
+    { x: 174, y: 56, width: 612, height: 64, color: "rgba(0, 245, 212, 0.08)" },
+    // Lower magenta bass path
+    { x: 174, y: 480, width: 612, height: 64, color: "rgba(255, 0, 127, 0.08)" },
+    // Central purple harmony intersection
+    { x: 394, y: 200, width: 172, height: 200, color: "rgba(157, 78, 221, 0.1)" }
   ];
 
   function resizeCanvas() {
@@ -176,6 +210,51 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function drawMaze() {
     ctx.save();
+
+    // Visually distinct path options
+    for (const path of pathHighlights) {
+      ctx.fillStyle = path.color;
+      ctx.fillRect(path.x, path.y, path.width, path.height);
+    }
+
+    // Subtle musical staff lines across the maze
+    ctx.strokeStyle = "rgba(154, 165, 206, 0.08)";
+    ctx.lineWidth = 1;
+    for (let y = 80; y < mazeBounds.y + mazeBounds.height; y += 55) {
+      ctx.beginPath();
+      ctx.moveTo(mazeBounds.x, y);
+      ctx.lineTo(mazeBounds.x + mazeBounds.width, y);
+      ctx.stroke();
+    }
+
+    // Start position marker
+    ctx.beginPath();
+    ctx.arc(startPosition.x, startPosition.y, 26, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0, 245, 212, 0.12)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0, 245, 212, 0.65)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#00f5d4";
+    ctx.font = "700 11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("START", startPosition.x, startPosition.y + 42);
+
+    // Exit portal marker
+    ctx.beginPath();
+    ctx.arc(exitZone.x, exitZone.y, exitZone.radius, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 0, 127, 0.2)";
+    ctx.fill();
+    ctx.shadowColor = "rgba(255, 0, 127, 0.8)";
+    ctx.shadowBlur = 16;
+    ctx.strokeStyle = "#ff007f";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#ff007f";
+    ctx.fillText("EXIT", exitZone.x, exitZone.y + 42);
 
     // Maze outer boundary
     ctx.strokeStyle = "rgba(0, 245, 212, 0.55)";
@@ -292,6 +371,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function showGameScreen() {
+    player.x = startPosition.x;
+    player.y = startPosition.y;
+    player.vx = 0;
+    player.vy = 0;
+
     if (mainMenu) mainMenu.hidden = true;
     if (gameOverlay) gameOverlay.hidden = true;
     if (gameScreen) gameScreen.hidden = false;
