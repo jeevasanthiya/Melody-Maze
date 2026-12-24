@@ -259,6 +259,92 @@ document.addEventListener("DOMContentLoaded", () => {
     };
   }
 
+  function resolveWallCollisions(axis) {
+    for (const wall of walls) {
+      const res = resolveCircleRectCollision(player.x, player.y, player.radius, wall);
+      if (res.collided) {
+        if (axis === "x") {
+          player.x = res.x;
+          player.vx = 0;
+        } else {
+          player.y = res.y;
+          player.vy = 0;
+        }
+      }
+    }
+  }
+
+  function clampToMazeBounds() {
+    const minX = mazeBounds.x + player.radius;
+    const maxX = mazeBounds.x + mazeBounds.width - player.radius;
+    const minY = mazeBounds.y + player.radius;
+    const maxY = mazeBounds.y + mazeBounds.height - player.radius;
+
+    if (player.x < minX) {
+      player.x = minX;
+      player.vx = 0;
+    } else if (player.x > maxX) {
+      player.x = maxX;
+      player.vx = 0;
+    }
+
+    if (player.y < minY) {
+      player.y = minY;
+      player.vy = 0;
+    } else if (player.y > maxY) {
+      player.y = maxY;
+      player.vy = 0;
+    }
+  }
+
+  function handleObjectCollisions() {
+    // Blocked corridors / melody path gates
+    for (const path of mazePaths) {
+      const insidePath =
+        player.x + player.radius > path.x &&
+        player.x - player.radius < path.x + path.width &&
+        player.y + player.radius > path.y &&
+        player.y - player.radius < path.y + path.height;
+
+      if (insidePath) {
+        if (sequencesMatch(path.sequence, targetSequence)) {
+          if (!pathValidation.unlockedExit) {
+            pathValidation.unlockedExit = true;
+            pathValidation.feedbackMessage = "Correct Melody! Proceed to EXIT";
+            pathValidation.feedbackColor = "#00f5d4";
+            pathValidation.feedbackTimer = 2.5;
+          }
+        } else {
+          player.x = path.x - player.radius - 2;
+          player.vx = 0;
+          pathValidation.feedbackMessage = "Incorrect Path! Listen and try another";
+          pathValidation.feedbackColor = "#ff007f";
+          pathValidation.feedbackTimer = 2.0;
+        }
+      }
+    }
+
+    // Exit portal collision
+    const distToExit = Math.hypot(player.x - exitZone.x, player.y - exitZone.y);
+    if (distToExit < player.radius + exitZone.radius) {
+      if (!pathValidation.unlockedExit) {
+        const angle = Math.atan2(player.y - exitZone.y, player.x - exitZone.x);
+        const minDist = player.radius + exitZone.radius + 2;
+        player.x = exitZone.x + Math.cos(angle) * minDist;
+        player.y = exitZone.y + Math.sin(angle) * minDist;
+        player.vx = 0;
+        player.vy = 0;
+        pathValidation.feedbackMessage = "Exit Locked! Complete the melody path first";
+        pathValidation.feedbackColor = "#ff007f";
+        pathValidation.feedbackTimer = 2.0;
+      } else {
+        pathValidation.feedbackMessage = "Stage Clear! Melody Complete";
+        pathValidation.feedbackColor = "#00f5d4";
+        pathValidation.feedbackTimer = 2.5;
+      }
+    }
+  }
+
   function update(dt) {
     player.idleTime += dt;
     player.bobOffset = Math.sin(player.idleTime * 3.5) * 6;
@@ -297,75 +383,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Axis-separated movement & collision-aware navigation
     player.x += player.vx * dt;
-    for (const wall of walls) {
-      const res = resolveCircleRectCollision(player.x, player.y, player.radius, wall);
-      if (res.collided) {
-        player.x = res.x;
-        player.vx = 0;
-      }
-    }
+    resolveWallCollisions("x");
 
     player.y += player.vy * dt;
-    for (const wall of walls) {
-      const res = resolveCircleRectCollision(player.x, player.y, player.radius, wall);
-      if (res.collided) {
-        player.y = res.y;
-        player.vy = 0;
-      }
-    }
+    resolveWallCollisions("y");
 
-    // Clamp player inside maze area
-    const minX = mazeBounds.x + player.radius;
-    const maxX = mazeBounds.x + mazeBounds.width - player.radius;
-    const minY = mazeBounds.y + player.radius;
-    const maxY = mazeBounds.y + mazeBounds.height - player.radius;
-
-    if (player.x < minX) {
-      player.x = minX;
-      player.vx = 0;
-    } else if (player.x > maxX) {
-      player.x = maxX;
-      player.vx = 0;
-    }
-
-    if (player.y < minY) {
-      player.y = minY;
-      player.vy = 0;
-    } else if (player.y > maxY) {
-      player.y = maxY;
-      player.vy = 0;
-    }
+    clampToMazeBounds();
 
     if (pathValidation.feedbackTimer > 0) {
       pathValidation.feedbackTimer = Math.max(0, pathValidation.feedbackTimer - dt);
     }
 
-    // Validate maze path selection
-    for (const path of mazePaths) {
-      const insidePath =
-        player.x + player.radius > path.x &&
-        player.x - player.radius < path.x + path.width &&
-        player.y + player.radius > path.y &&
-        player.y - player.radius < path.y + path.height;
-
-      if (insidePath) {
-        if (sequencesMatch(path.sequence, targetSequence)) {
-          if (!pathValidation.unlockedExit) {
-            pathValidation.unlockedExit = true;
-            pathValidation.feedbackMessage = "Correct Melody! Proceed to EXIT";
-            pathValidation.feedbackColor = "#00f5d4";
-            pathValidation.feedbackTimer = 2.5;
-          }
-        } else {
-          // Prevent invalid path progression by pushing player back
-          player.x = path.x - player.radius - 2;
-          player.vx = 0;
-          pathValidation.feedbackMessage = "Incorrect Path! Listen and try another";
-          pathValidation.feedbackColor = "#ff007f";
-          pathValidation.feedbackTimer = 2.0;
-        }
-      }
-    }
+    handleObjectCollisions();
   }
 
   function drawMaze() {
