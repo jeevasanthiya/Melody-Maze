@@ -28,6 +28,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let animationFrameId = null;
   let lastTimestamp = 0;
   let audioCtx = null;
+  let bgGradient = null;
   const audioState = {
     muted: false
   };
@@ -374,6 +375,7 @@ document.addEventListener("DOMContentLoaded", () => {
     gameState.status = GAME_STATES.LEVEL_COMPLETE;
     stopLoop();
     pressedKeys.clear();
+    touchDirections.clear();
     playSfx("levelComplete");
     spawnParticles(exitZone.x, exitZone.y, "#00f5d4", 20);
     spawnParticles(exitZone.x, exitZone.y, "#f9c74f", 14);
@@ -396,6 +398,7 @@ document.addEventListener("DOMContentLoaded", () => {
     gameState.status = GAME_STATES.VICTORY;
     stopLoop();
     pressedKeys.clear();
+    touchDirections.clear();
     playSfx("levelComplete");
     const victoryBonus = 300;
     gameState.score += victoryBonus;
@@ -1047,18 +1050,20 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function render() {
-    const gradient = ctx.createRadialGradient(
-      LOGICAL_WIDTH / 2,
-      LOGICAL_HEIGHT / 2,
-      40,
-      LOGICAL_WIDTH / 2,
-      LOGICAL_HEIGHT / 2,
-      LOGICAL_WIDTH * 0.7
-    );
-    gradient.addColorStop(0, "#11163b");
-    gradient.addColorStop(1, "#060814");
+    if (!bgGradient) {
+      bgGradient = ctx.createRadialGradient(
+        LOGICAL_WIDTH / 2,
+        LOGICAL_HEIGHT / 2,
+        40,
+        LOGICAL_WIDTH / 2,
+        LOGICAL_HEIGHT / 2,
+        LOGICAL_WIDTH * 0.7
+      );
+      bgGradient.addColorStop(0, "#11163b");
+      bgGradient.addColorStop(1, "#060814");
+    }
 
-    ctx.fillStyle = gradient;
+    ctx.fillStyle = bgGradient;
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
     drawMaze();
@@ -1155,6 +1160,7 @@ document.addEventListener("DOMContentLoaded", () => {
     gameState.status = GAME_STATES.GAME_OVER;
     stopLoop();
     pressedKeys.clear();
+    touchDirections.clear();
     if (overlayTitleEl) overlayTitleEl.textContent = "Game Over";
     if (overlayMessageEl) {
       overlayMessageEl.textContent = `Out of lives! Final Score: ${gameState.score}`;
@@ -1166,6 +1172,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function showGameScreen() {
     gameState.status = GAME_STATES.PLAYING;
     pressedKeys.clear();
+    touchDirections.clear();
     gameState.score = 0;
     gameState.lives = 3;
     gameState.level = 1;
@@ -1193,6 +1200,7 @@ document.addEventListener("DOMContentLoaded", () => {
     gameState.status = GAME_STATES.PAUSED;
     stopLoop();
     pressedKeys.clear();
+    touchDirections.clear();
     if (overlayTitleEl) overlayTitleEl.textContent = "Paused";
     if (overlayMessageEl) overlayMessageEl.textContent = "Game is paused.";
     if (resumeBtn) {
@@ -1222,6 +1230,7 @@ document.addEventListener("DOMContentLoaded", () => {
     gameState.status = GAME_STATES.MENU;
     stopLoop();
     pressedKeys.clear();
+    touchDirections.clear();
     if (gameOverlay) gameOverlay.hidden = true;
     if (gameScreen) gameScreen.hidden = true;
     if (mainMenu) mainMenu.hidden = false;
@@ -1305,6 +1314,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   window.addEventListener("blur", () => {
     pressedKeys.clear();
+    touchDirections.clear();
   });
 
   window.addEventListener("resize", () => {
