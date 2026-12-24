@@ -9,8 +9,24 @@
 <body>
   <main id="game-container" class="game-container">
     <section id="main-menu" class="screen main-menu" aria-label="Main Menu">
-      <h1>Melody Maze</h1>
-      <button type="button" id="start-btn">Start Game</button>
+      <div class="cinematic-stage" aria-hidden="true">
+        <div class="arch-ceiling"></div>
+        <div class="light-beam beam-left"></div>
+        <div class="light-beam beam-right"></div>
+        <div class="column col-left"></div>
+        <div class="column col-right"></div>
+        <div class="acoustic-panel panel-left"></div>
+        <div class="acoustic-panel panel-right"></div>
+        <div class="lounge-sofa"></div>
+        <div class="marble-floor"></div>
+        <div class="ambient-motes"></div>
+      </div>
+      <div class="menu-foreground">
+        <p class="menu-eyebrow">Symphony Hall</p>
+        <h1>Melody Maze</h1>
+        <p class="menu-subtitle">Navigate the acoustics. Master the rhythm.</p>
+        <button type="button" id="start-btn">Enter the Maze</button>
+      </div>
     </section>
 
     <section id="game-screen" class="screen game-screen" aria-label="Game Area" hidden>
