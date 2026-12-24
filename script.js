@@ -93,6 +93,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const SEQUENCE_LENGTH = 4;
   const MAX_TRAINING_STAGES = 3;
+  const MAX_LEVEL2_STAGES = 2;
   let challengeSeed = 104729;
   let targetSequence = [];
 
@@ -158,6 +159,31 @@ document.addEventListener("DOMContentLoaded", () => {
     feedbackTimer: 0
   };
 
+  const hazards = [
+    {
+      x: 310,
+      y: 170,
+      width: 18,
+      height: 260,
+      cycleTime: 0,
+      period: 4.0,
+      warningStart: 2.0,
+      activeStart: 3.0,
+      state: "idle"
+    },
+    {
+      x: 632,
+      y: 170,
+      width: 18,
+      height: 260,
+      cycleTime: 2.0,
+      period: 4.0,
+      warningStart: 2.0,
+      activeStart: 3.0,
+      state: "idle"
+    }
+  ];
+
   function setupTrainingStage(stage) {
     gameState.trainingStage = stage;
     gameState.usedReplay = false;
@@ -186,13 +212,42 @@ document.addEventListener("DOMContentLoaded", () => {
     updateHud();
   }
 
+  function setupLevel2Stage(stage) {
+    gameState.level = 2;
+    gameState.trainingStage = stage;
+    gameState.usedReplay = false;
+
+    const seqLength = 5; // More complex 5-note melodies
+    const stageSeed = challengeSeed + 500 + stage * 43;
+    targetSequence = generateTargetSequence(seqLength, stageSeed);
+
+    const correctIndex = stage % mazePaths.length;
+    mazePaths.forEach((path, index) => {
+      if (index === correctIndex) {
+        path.sequence = targetSequence;
+      } else {
+        path.sequence = generateTargetSequence(seqLength, stageSeed + (index + 1) * 23);
+      }
+    });
+
+    player.x = startPosition.x;
+    player.y = startPosition.y;
+    player.vx = 0;
+    player.vy = 0;
+    pathValidation.unlockedExit = false;
+    pathValidation.feedbackMessage = `Level 2 (${stage}/${MAX_LEVEL2_STAGES}): Watch for rhythm hazards!`;
+    pathValidation.feedbackColor = "#f9c74f";
+    pathValidation.feedbackTimer = 4.0;
+    updateHud();
+  }
+
   function triggerLevelComplete() {
     gameState.status = GAME_STATES.GAME_OVER;
     stopLoop();
     pressedKeys.clear();
-    if (overlayTitleEl) overlayTitleEl.textContent = "Level 1 Complete!";
+    if (overlayTitleEl) overlayTitleEl.textContent = "Victory!";
     if (overlayMessageEl) {
-      overlayMessageEl.textContent = `Melody Training cleared in ${formatTime(gameState.elapsedTime)}! Score: ${gameState.score}`;
+      overlayMessageEl.textContent = `All levels cleared in ${formatTime(gameState.elapsedTime)}! Final Score: ${gameState.score}`;
     }
     if (resumeBtn) resumeBtn.hidden = true;
     if (gameOverlay) gameOverlay.hidden = false;
@@ -448,11 +503,59 @@ document.addEventListener("DOMContentLoaded", () => {
         pathValidation.feedbackColor = "#ff007f";
         pathValidation.feedbackTimer = 2.0;
       } else {
-        if (gameState.trainingStage < MAX_TRAINING_STAGES) {
-          setupTrainingStage(gameState.trainingStage + 1);
-          replayMelody(true);
+        if (gameState.level === 1) {
+          if (gameState.trainingStage < MAX_TRAINING_STAGES) {
+            setupTrainingStage(gameState.trainingStage + 1);
+            replayMelody(true);
+          } else {
+            setupLevel2Stage(1);
+            replayMelody(true);
+          }
         } else {
-          triggerLevelComplete();
+          if (gameState.trainingStage < MAX_LEVEL2_STAGES) {
+            setupLevel2Stage(gameState.trainingStage + 1);
+            replayMelody(true);
+          } else {
+            triggerLevelComplete();
+          }
+        }
+      }
+    }
+  }
+
+  function updateHazards(dt) {
+    if (gameState.level < 2) return;
+
+    for (const hazard of hazards) {
+      hazard.cycleTime = (hazard.cycleTime + dt) % hazard.period;
+      if (hazard.cycleTime >= hazard.activeStart) {
+        hazard.state = "active";
+      } else if (hazard.cycleTime >= hazard.warningStart) {
+        hazard.state = "warning";
+      } else {
+        hazard.state = "idle";
+      }
+
+      if (hazard.state === "active") {
+        const res = resolveCircleRectCollision(player.x, player.y, player.radius, hazard);
+        if (res.collided && gameState.penaltyCooldown <= 0) {
+          gameState.score = Math.max(0, gameState.score - 50);
+          gameState.lives = Math.max(0, gameState.lives - 1);
+          gameState.penaltyCooldown = 1.0;
+          player.x = res.x;
+          player.y = res.y;
+          player.vx = 0;
+          player.vy = 0;
+          updateHud();
+
+          if (gameState.lives <= 0) {
+            triggerGameOver();
+            return;
+          }
+
+          pathValidation.feedbackMessage = "Hit Rhythm Hazard! -50 pts, -1 Life";
+          pathValidation.feedbackColor = "#ff007f";
+          pathValidation.feedbackTimer = 2.0;
         }
       }
     }
@@ -522,6 +625,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     handleObjectCollisions();
+    updateHazards(dt);
   }
 
   function drawMaze() {
@@ -601,6 +705,34 @@ document.addEventListener("DOMContentLoaded", () => {
       ctx.strokeRect(wall.x, wall.y, wall.width, wall.height);
     }
 
+    ctx.restore();
+  }
+
+  function drawHazards() {
+    if (gameState.level < 2) return;
+
+    ctx.save();
+    for (const hazard of hazards) {
+      if (hazard.state === "warning") {
+        ctx.strokeStyle = "#f9c74f";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.fillStyle = "rgba(249, 199, 79, 0.2)";
+        ctx.fillRect(hazard.x, hazard.y, hazard.width, hazard.height);
+        ctx.strokeRect(hazard.x, hazard.y, hazard.width, hazard.height);
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#f9c74f";
+        ctx.font = "700 12px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("!", hazard.x + hazard.width / 2, hazard.y - 10);
+      } else if (hazard.state === "active") {
+        ctx.fillStyle = "rgba(255, 0, 127, 0.85)";
+        ctx.shadowColor = "#ff007f";
+        ctx.shadowBlur = 18;
+        ctx.fillRect(hazard.x, hazard.y, hazard.width, hazard.height);
+      }
+    }
     ctx.restore();
   }
 
@@ -703,6 +835,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
     drawMaze();
+    drawHazards();
     drawPlayer();
     drawTargetSequence();
 
