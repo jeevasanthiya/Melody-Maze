@@ -7,9 +7,52 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main id="app">
-    <h1>Melody Maze</h1>
+  <main id="game-container" class="game-container">
+    <section id="main-menu" class="screen main-menu" aria-label="Main Menu">
+      <h1>Melody Maze</h1>
+      <button type="button" id="start-btn">Start Game</button>
+    </section>
+
+    <section id="game-screen" class="screen game-screen" aria-label="Game Area" hidden>
+      <header id="hud" class="hud" aria-label="Game HUD">
+        <div class="hud-item">
+          <span class="hud-label">Score</span>
+          <span id="score-value">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Level</span>
+          <span id="level-value">1</span>
+        </div>
+        <div class="hud-controls">
+          <button type="button" id="pause-btn" aria-label="Pause Game">Pause</button>
+        </div>
+      </header>
+
+      <canvas id="game-canvas" width="800" height="600" aria-label="Melody Maze Board"></canvas>
+
+      <nav id="mobile-controls" class="mobile-controls" aria-label="Mobile Controls">
+        <button type="button" id="btn-up" aria-label="Move Up">▲</button>
+        <div class="mobile-controls-row">
+          <button type="button" id="btn-left" aria-label="Move Left">◀</button>
+          <button type="button" id="btn-down" aria-label="Move Down">▼</button>
+          <button type="button" id="btn-right" aria-label="Move Right">▶</button>
+        </div>
+      </nav>
+    </section>
+
+    <section id="game-overlay" class="overlay" aria-label="Game Overlay" hidden>
+      <div class="overlay-content">
+        <h2 id="overlay-title">Paused</h2>
+        <p id="overlay-message">Game is paused.</p>
+        <div class="overlay-actions">
+          <button type="button" id="resume-btn">Resume</button>
+          <button type="button" id="restart-btn">Restart</button>
+          <button type="button" id="menu-btn">Main Menu</button>
+        </div>
+      </div>
+    </section>
   </main>
+
   <script src="script.js"></script>
 </body>
 </html>
