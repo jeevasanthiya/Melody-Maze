@@ -66,6 +66,51 @@ document.addEventListener("DOMContentLoaded", () => {
 
   targetSequence = generateTargetSequence(SEQUENCE_LENGTH, challengeSeed);
 
+  const mazePaths = [
+    {
+      id: "upper",
+      label: "UPPER",
+      x: 200,
+      y: 56,
+      width: 560,
+      height: 64,
+      color: "#00f5d4",
+      sequence: targetSequence
+    },
+    {
+      id: "middle",
+      label: "MIDDLE",
+      x: 394,
+      y: 200,
+      width: 172,
+      height: 200,
+      color: "#9d4edd",
+      sequence: generateTargetSequence(SEQUENCE_LENGTH, challengeSeed + 17)
+    },
+    {
+      id: "lower",
+      label: "LOWER",
+      x: 200,
+      y: 480,
+      width: 560,
+      height: 64,
+      color: "#ff007f",
+      sequence: generateTargetSequence(SEQUENCE_LENGTH, challengeSeed + 53)
+    }
+  ];
+
+  const pathValidation = {
+    unlockedExit: false,
+    feedbackMessage: "",
+    feedbackColor: "#00f5d4",
+    feedbackTimer: 0
+  };
+
+  function sequencesMatch(seqA, seqB) {
+    if (seqA.length !== seqB.length) return false;
+    return seqA.every((note, index) => note.id === seqB[index].id);
+  }
+
   const startPosition = {
     x: 88,
     y: 300
@@ -290,6 +335,37 @@ document.addEventListener("DOMContentLoaded", () => {
       player.y = maxY;
       player.vy = 0;
     }
+
+    if (pathValidation.feedbackTimer > 0) {
+      pathValidation.feedbackTimer = Math.max(0, pathValidation.feedbackTimer - dt);
+    }
+
+    // Validate maze path selection
+    for (const path of mazePaths) {
+      const insidePath =
+        player.x + player.radius > path.x &&
+        player.x - player.radius < path.x + path.width &&
+        player.y + player.radius > path.y &&
+        player.y - player.radius < path.y + path.height;
+
+      if (insidePath) {
+        if (sequencesMatch(path.sequence, targetSequence)) {
+          if (!pathValidation.unlockedExit) {
+            pathValidation.unlockedExit = true;
+            pathValidation.feedbackMessage = "Correct Melody! Proceed to EXIT";
+            pathValidation.feedbackColor = "#00f5d4";
+            pathValidation.feedbackTimer = 2.5;
+          }
+        } else {
+          // Prevent invalid path progression by pushing player back
+          player.x = path.x - player.radius - 2;
+          player.vx = 0;
+          pathValidation.feedbackMessage = "Incorrect Path! Listen and try another";
+          pathValidation.feedbackColor = "#ff007f";
+          pathValidation.feedbackTimer = 2.0;
+        }
+      }
+    }
   }
 
   function drawMaze() {
@@ -299,6 +375,16 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const path of pathHighlights) {
       ctx.fillStyle = path.color;
       ctx.fillRect(path.x, path.y, path.width, path.height);
+    }
+
+    // Visually distinct path options with their note sequences
+    for (const path of mazePaths) {
+      ctx.fillStyle = path.color;
+      ctx.font = "700 16px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const symbols = path.sequence.map((n) => n.symbol).join("  ");
+      ctx.fillText(symbols, path.x + path.width / 2, path.y + path.height / 2);
     }
 
     // Subtle musical staff lines across the maze
@@ -463,6 +549,26 @@ document.addEventListener("DOMContentLoaded", () => {
     drawMaze();
     drawPlayer();
     drawTargetSequence();
+
+    if (pathValidation.feedbackTimer > 0 && pathValidation.feedbackMessage) {
+      ctx.save();
+      ctx.fillStyle = "rgba(7, 9, 25, 0.9)";
+      ctx.strokeStyle = pathValidation.feedbackColor;
+      ctx.lineWidth = 2;
+      const msgWidth = 420;
+      const msgHeight = 38;
+      const msgX = (LOGICAL_WIDTH - msgWidth) / 2;
+      const msgY = LOGICAL_HEIGHT - 46;
+      ctx.fillRect(msgX, msgY, msgWidth, msgHeight);
+      ctx.strokeRect(msgX, msgY, msgWidth, msgHeight);
+
+      ctx.fillStyle = pathValidation.feedbackColor;
+      ctx.font = "700 14px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(pathValidation.feedbackMessage, LOGICAL_WIDTH / 2, msgY + msgHeight / 2);
+      ctx.restore();
+    }
   }
 
   function gameLoop(timestamp) {
@@ -497,6 +603,9 @@ document.addEventListener("DOMContentLoaded", () => {
     player.y = startPosition.y;
     player.vx = 0;
     player.vy = 0;
+    pathValidation.unlockedExit = false;
+    pathValidation.feedbackMessage = "";
+    pathValidation.feedbackTimer = 0;
 
     if (mainMenu) mainMenu.hidden = true;
     if (gameOverlay) gameOverlay.hidden = true;
