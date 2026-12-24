@@ -32,6 +32,39 @@ document.addEventListener("DOMContentLoaded", () => {
     "d"
   ]);
 
+  const NOTE_TYPES = [
+    { id: "C4", name: "C4", symbol: "♩", frequency: 261.63, color: "#00f5d4" },
+    { id: "E4", name: "E4", symbol: "♪", frequency: 329.63, color: "#9d4edd" },
+    { id: "G4", name: "G4", symbol: "♫", frequency: 392.0, color: "#ff007f" },
+    { id: "B4", name: "B4", symbol: "♬", frequency: 493.88, color: "#f9c74f" }
+  ];
+
+  const SEQUENCE_LENGTH = 4;
+  let challengeSeed = 104729;
+  let targetSequence = [];
+
+  function createSeededRng(seed) {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function generateTargetSequence(length, seed) {
+    const rng = createSeededRng(seed);
+    const sequence = [];
+    for (let i = 0; i < length; i += 1) {
+      const index = Math.floor(rng() * NOTE_TYPES.length);
+      sequence.push(NOTE_TYPES[index]);
+    }
+    return sequence;
+  }
+
+  targetSequence = generateTargetSequence(SEQUENCE_LENGTH, challengeSeed);
+
   const startPosition = {
     x: 88,
     y: 300
@@ -278,6 +311,43 @@ document.addEventListener("DOMContentLoaded", () => {
     ctx.restore();
   }
 
+  function drawTargetSequence() {
+    if (!targetSequence.length) return;
+
+    ctx.save();
+    const boxWidth = 280;
+    const boxHeight = 40;
+    const boxX = (LOGICAL_WIDTH - boxWidth) / 2;
+    const boxY = 6;
+
+    ctx.fillStyle = "rgba(7, 9, 25, 0.85)";
+    ctx.strokeStyle = "rgba(0, 245, 212, 0.5)";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(boxX, boxY, boxWidth, boxHeight);
+    ctx.strokeRect(boxX, boxY, boxWidth, boxHeight);
+
+    ctx.font = "700 11px system-ui, sans-serif";
+    ctx.fillStyle = "#9aa5ce";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("TARGET:", boxX + 12, boxY + boxHeight / 2);
+
+    const startX = boxX + 86;
+    const stepX = 46;
+    targetSequence.forEach((note, index) => {
+      const x = startX + index * stepX;
+      const y = boxY + boxHeight / 2;
+      ctx.font = "700 22px system-ui, sans-serif";
+      ctx.fillStyle = note.color;
+      ctx.shadowColor = note.color;
+      ctx.shadowBlur = 8;
+      ctx.textAlign = "center";
+      ctx.fillText(note.symbol, x, y);
+    });
+
+    ctx.restore();
+  }
+
   function drawPlayer() {
     const px = player.x;
     const py = player.y + player.bobOffset;
@@ -341,6 +411,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     drawMaze();
     drawPlayer();
+    drawTargetSequence();
   }
 
   function gameLoop(timestamp) {
